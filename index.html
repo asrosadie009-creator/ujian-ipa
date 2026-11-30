@@ -117,14 +117,14 @@
       <ul class="rules">
         <li>Waktu pengerjaan ujian adalah <strong><span id="label-durasi">90</span> menit</strong>.</li>
         <li>Ujian berjalan dalam mode <strong>Layar Penuh (Fullscreen)</strong>.</li>
-        <li><strong>Dilarang</strong> pindah tab, membuka aplikasi lain, atau melakukan <em>split screen</em>.</li>
+        <li><strong>Dilarang</strong> pindah tab, membuka aplikasi mengambang (<em>floating window</em>), atau melakukan <em>split screen</em>.</li>
         <li>Jika terdeteksi keluar layar sebanyak <strong><span id="label-maks">3</span> kali</strong>, akses ujian akan dikunci otomatis.</li>
       </ul>
       <button class="btn" onclick="mulaiUjian()">Mulai Kerjakan Ujian</button>
     </div>
   </div>
 
-  <!-- 2. LAYAR PERINGATAN PINDAH TAB -->
+  <!-- 2. LAYAR PERINGATAN PINDAH TAB / APLIKASI MENGAMBANG -->
   <div id="warning-screen" class="overlay hidden">
     <div class="card">
       <h2 style="color: #dc2626;">⚠️ Peringatan Pelanggaran!</h2>
@@ -171,9 +171,10 @@
     let sisaDetik = DURASI_MENIT * 60;
     let jumlahPelanggaran = 0;
     let ujianBerjalan = false;
+    let sedangPeringatan = false;
     let timerInterval;
+    let watchdogInterval;
     let lebarAwal = window.innerWidth;
-    let jedaDeteksi = false;
 
     document.getElementById("label-durasi").textContent = DURASI_MENIT;
     document.getElementById("label-maks").textContent = MAKS_PELANGGARAN;
@@ -201,7 +202,9 @@
       setTimeout(() => {
         lebarAwal = window.innerWidth;
         ujianBerjalan = true;
-      }, 800);
+        sedangPeringatan = false;
+        mulaiPengawasAktif();
+      }, 1000);
 
       mulaiTimer();
     }
@@ -221,13 +224,40 @@
       }, 1000);
     }
 
+    // PENGAWAS AKTIF (POLLING SETIAP 500ms) - MENANGKAP APLIKASI MENGAMBANG SAAT MENJAWAB SOAL
+    function mulaiPengawasAktif() {
+      clearInterval(watchdogInterval);
+      watchdogInterval = setInterval(() => {
+        if (!ujianBerjalan || sedangPeringatan) return;
+
+        // 1. Cek apakah tab disembunyikan
+        if (document.hidden) {
+          catatPelanggaran("Anda terdeteksi berpindah tab atau keluar dari browser!");
+          return;
+        }
+
+        // 2. Cek apakah fokus jendela berpindah ke aplikasi mengambang / jendela lain
+        // Catatan: Saat siswa mengetik di dalam iframe Google Form, document.hasFocus() tetap bernilai TRUE.
+        // Nilai document.hasFocus() hanya berubah menjadi FALSE jika aplikasi lain / jendela mengambang disentuh!
+        if (!document.hasFocus()) {
+          catatPelanggaran("Terdeteksi membuka atau menyentuh aplikasi mengambang (Floating App) di luar ujian!");
+          return;
+        }
+
+        // 3. Cek perubahan lebar layar (Split Screen / Floating Browser)
+        if (Math.abs(window.innerWidth - lebarAwal) > 80) {
+          catatPelanggaran("Terdeteksi perubahan ukuran layar (Split Screen / Jendela Melayang)!");
+          return;
+        }
+      }, 500);
+    }
+
     function catatPelanggaran(alasan) {
-      if (!ujianBerjalan || jedaDeteksi) return;
+      if (!ujianBerjalan || sedangPeringatan) return;
 
-      jedaDeteksi = true;
-      setTimeout(() => { jedaDeteksi = false; }, 1500);
-
+      sedangPeringatan = true; // Kunci status agar tidak terhitung berulang kali selama modal peringatan terbuka
       jumlahPelanggaran++;
+
       document.getElementById("pelanggaran-count").textContent = jumlahPelanggaran;
       document.getElementById("warn-count-modal").textContent = jumlahPelanggaran;
       document.getElementById("warning-text").textContent = alasan;
@@ -249,14 +279,19 @@
       document.getElementById("warning-screen").classList.add("hidden");
       document.getElementById("exam-container").classList.remove("hidden");
 
+      // Beri jeda 800ms agar layar kembali fokus sebelum sensor aktif lagi
       setTimeout(() => {
         lebarAwal = window.innerWidth;
-      }, 500);
+        sedangPeringatan = false;
+      }, 800);
     }
 
     function kunciUjian(judul, pesan) {
       ujianBerjalan = false;
+      sedangPeringatan = true;
       clearInterval(timerInterval);
+      clearInterval(watchdogInterval);
+
       document.getElementById("gform-frame").src = "about:blank";
       document.getElementById("exam-container").classList.add("hidden");
       document.getElementById("warning-screen").classList.add("hidden");
@@ -267,31 +302,16 @@
       document.getElementById("lock-screen").classList.remove("hidden");
     }
 
+    // Cadangan deteksi instan di luar interval
     document.addEventListener("visibilitychange", () => {
-      if (document.hidden && ujianBerjalan) {
+      if (document.hidden && ujianBerjalan && !sedangPeringatan) {
         catatPelanggaran("Anda terdeteksi berpindah tab atau meminimalkan browser!");
       }
     });
 
-    window.addEventListener("blur", () => {
-      setTimeout(() => {
-        if (!document.hasFocus() && ujianBerjalan) {
-          catatPelanggaran("Anda terdeteksi mengetuk aplikasi melayang atau jendela lain di luar ujian!");
-        }
-      }, 250);
-    });
-
     document.addEventListener("fullscreenchange", () => {
-      if (!document.fullscreenElement && ujianBerjalan) {
+      if (!document.fullscreenElement && ujianBerjalan && !sedangPeringatan) {
         catatPelanggaran("Anda terdeteksi keluar dari mode Layar Penuh (Fullscreen)!");
-      }
-    });
-
-    window.addEventListener("resize", () => {
-      if (!ujianBerjalan) return;
-      const selisihLebar = Math.abs(window.innerWidth - lebarAwal);
-      if (selisihLebar > 80) {
-        catatPelanggaran("Terdeteksi perubahan ukuran layar (Split Screen / Jendela Melayang)!");
       }
     });
 
