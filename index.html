@@ -1,177 +1,19 @@
-<!DOCTYPE html>
-<html lang="id">
-<head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Portal Ujian Online - MTs Darutta'lim</title>
-  <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
-    body { background-color: #f0f4f8; color: #1e293b; overflow: hidden; }
-
-    /* Bilah Atas (Header Pengawas) */
-    .topbar {
-      display: none;
-      justify-content: space-between;
-      align-items: center;
-      background-color: #14532d;
-      color: #ffffff;
-      padding: 10px 20px;
-      height: 56px;
-      box-shadow: 0 2px 6px rgba(0,0,0,0.2);
-      position: fixed;
-      top: 0; left: 0; right: 0;
-      z-index: 100;
-    }
-    .topbar .title { font-weight: 600; font-size: 15px; }
-    .topbar .status-box { display: flex; gap: 12px; align-items: center; font-size: 13px; }
-    .badge-timer { background: #facc15; color: #1e293b; padding: 4px 12px; border-radius: 20px; font-weight: bold; }
-    .badge-warn { background: #dc2626; color: #ffffff; padding: 4px 12px; border-radius: 20px; font-weight: bold; }
-
-    /* Area Utama (Banner + Google Form) */
-    #exam-container {
-      display: none;
-      margin-top: 56px;
-      width: 100vw;
-      height: calc(100vh - 56px);
-      overflow-y: auto;
-      background-color: #e2e8f0;
-    }
-    .banner-wrapper {
-      max-width: 770px;
-      margin: 14px auto 0 auto;
-      padding: 0 10px;
-    }
-    .banner-img {
-      width: 100%;
-      height: auto;
-      border-radius: 8px;
-      box-shadow: 0 2px 6px rgba(0,0,0,0.15);
-      display: block;
-    }
-    iframe {
-      width: 100%;
-      height: calc(100vh - 180px);
-      min-height: 650px;
-      border: none;
-      display: block;
-    }
-
-    /* Layar Awal & Layar Peringatan (Overlay) */
-    .overlay {
-      position: fixed;
-      inset: 0;
-      background: rgba(15, 23, 42, 0.95);
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      z-index: 999;
-      padding: 20px;
-    }
-    .card {
-      background: #ffffff;
-      max-width: 480px;
-      width: 100%;
-      padding: 28px;
-      border-radius: 12px;
-      text-align: center;
-      box-shadow: 0 10px 25px rgba(0,0,0,0.3);
-    }
-    .card h2 { color: #14532d; margin-bottom: 10px; font-size: 22px; }
-    .card p { font-size: 14px; line-height: 1.6; color: #475569; margin-bottom: 16px; }
-    .rules {
-      text-align: left;
-      background: #f8fafc;
-      padding: 14px 18px;
-      border-left: 4px solid #16a34a;
-      border-radius: 6px;
-      font-size: 13px;
-      margin-bottom: 20px;
-    }
-    .rules li { margin-bottom: 6px; }
-    .btn {
-      background: #16a34a;
-      color: white;
-      border: none;
-      padding: 12px 24px;
-      font-size: 15px;
-      font-weight: 600;
-      border-radius: 8px;
-      cursor: pointer;
-      width: 100%;
-      transition: background 0.2s;
-    }
-    .btn:hover { background: #15803d; }
-    .btn-danger { background: #dc2626; }
-    .btn-danger:hover { background: #b91c1c; }
-    .hidden { display: none !important; }
-  </style>
-</head>
-<body oncontextmenu="return false;">
-
-  <!-- 1. LAYAR MULAI UJIAN -->
-  <div id="start-screen" class="overlay">
-    <div class="card">
-      <img src="Screenshot 2026-11-30 22.18.48.png" alt="Kop MTs Darutta'lim" style="width:100%; border-radius:6px; margin-bottom:14px;" />
-      <h2>Asesmen Online IPA</h2>
-      <p>Perhatikan tata tertib berikut sebelum memulai ujian:</p>
-      <ul class="rules">
-        <li>Waktu pengerjaan ujian adalah <strong><span id="label-durasi">90</span> menit</strong>.</li>
-        <li>Ujian berjalan dalam mode <strong>Layar Penuh (Fullscreen)</strong>.</li>
-        <li><strong>Dilarang</strong> pindah tab, membuka aplikasi lain, atau melakukan <em>split screen</em>.</li>
-        <li>Jika terdeteksi keluar layar sebanyak <strong><span id="label-maks">3</span> kali</strong>, akses ujian akan dikunci otomatis.</li>
-      </ul>
-      <button class="btn" onclick="mulaiUjian()">Mulai Kerjakan Ujian</button>
-    </div>
-  </div>
-
-  <!-- 2. LAYAR PERINGATAN PINDAH TAB -->
-  <div id="warning-screen" class="overlay hidden">
-    <div class="card">
-      <h2 style="color: #dc2626;">⚠️ Peringatan Pelanggaran!</h2>
-      <p id="warning-text">Anda terdeteksi meninggalkan halaman ujian atau membuka aplikasi lain.</p>
-      <p><strong>Pelanggaran ke: <span id="warn-count-modal">1</span> dari <span id="warn-max-modal">3</span></strong></p>
-      <button class="btn btn-danger" onclick="kembaliKeUjian()">Kembali ke Ujian</button>
-    </div>
-  </div>
-
-  <!-- 3. LAYAR TERKUNCI -->
-  <div id="lock-screen" class="overlay hidden">
-    <div class="card">
-      <h2 style="color: #dc2626;" id="lock-title">🔒 Sesi Ujian Terkunci</h2>
-      <p id="lock-reason">Anda telah melewati batas maksimal pelanggaran atau waktu ujian telah habis. Silakan lapor kepada pengawas.</p>
-    </div>
-  </div>
-
-  <!-- 4. BILAH STATUS ATAS -->
-  <div id="topbar" class="topbar">
-    <div class="title">Asesmen IPA - MTs Darutta'lim</div>
-    <div class="status-box">
-      <span class="badge-warn">Pelanggaran: <span id="pelanggaran-count">0</span>/<span id="pelanggaran-max">3</span></span>
-      <span class="badge-timer">⏱️ <span id="timer">90:00</span></span>
-    </div>
-  </div>
-
-  <!-- 5. BANNER LEMBAGA + IFRAME GOOGLE FORM -->
-  <div id="exam-container">
-    <div class="banner-wrapper">
-      <img src="Screenshot 2026-11-30 22.18.48.png" alt="Kop MTs Darutta'lim" class="banner-img" />
-    </div>
-    <iframe id="gform-frame" src="" allowfullscreen>Memuat formulir…</iframe>
-  </div>
-
-  <script>
+<script>
     // =========================================================================
     // KONFIGURASI UJIAN
     // =========================================================================
-    const LINK_GOOGLE_FORM = "https://forms.gle/pgzmnon8J6rdJPrk6";
-    const DURASI_MENIT = 90;       // Sudah disesuaikan menjadi 90 menit
+    const LINK_GOOGLE_FORM = "TEMPEL_LINK_GOOGLE_FORM_ANDA_DI_SINI";
+    const DURASI_MENIT = 90;
     const MAKS_PELANGGARAN = 3;
     // =========================================================================
 
-    let sisaDetik = DURASI_MENIT * 90;
+    let sisaDetik = DURASI_MENIT * 60;
     let jumlahPelanggaran = 0;
     let ujianBerjalan = false;
     let timerInterval;
+    let lebarAwal = window.innerWidth;
+    let tinggiAwal = window.innerHeight;
+    let jedaDeteksi = false;
 
     document.getElementById("label-durasi").textContent = DURASI_MENIT;
     document.getElementById("label-maks").textContent = MAKS_PELANGGARAN;
@@ -196,7 +38,13 @@
       document.getElementById("topbar").style.display = "flex";
       document.getElementById("exam-container").style.display = "block";
 
-      ujianBerjalan = true;
+      // Simpan ukuran layar penuh awal setelah transisi fullscreen
+      setTimeout(() => {
+        lebarAwal = window.innerWidth;
+        tinggiAwal = window.innerHeight;
+        ujianBerjalan = true;
+      }, 800);
+
       mulaiTimer();
     }
 
@@ -216,7 +64,11 @@
     }
 
     function catatPelanggaran(alasan) {
-      if (!ujianBerjalan) return;
+      if (!ujianBerjalan || jedaDeteksi) return;
+
+      // Cegah penghitungan ganda dalam 1,5 detik
+      jedaDeteksi = true;
+      setTimeout(() => { jedaDeteksi = false; }, 1500);
 
       jumlahPelanggaran++;
       document.getElementById("pelanggaran-count").textContent = jumlahPelanggaran;
@@ -239,6 +91,11 @@
       }
       document.getElementById("warning-screen").classList.add("hidden");
       document.getElementById("exam-container").classList.remove("hidden");
+      
+      setTimeout(() => {
+        lebarAwal = window.innerWidth;
+        tinggiAwal = window.innerHeight;
+      }, 500);
     }
 
     function kunciUjian(judul, pesan) {
@@ -254,20 +111,40 @@
       document.getElementById("lock-screen").classList.remove("hidden");
     }
 
+    // 1. Deteksi pindah tab / minimize
     document.addEventListener("visibilitychange", () => {
       if (document.hidden && ujianBerjalan) {
         catatPelanggaran("Anda terdeteksi berpindah tab atau meminimalkan browser!");
       }
     });
 
+    // 2. Deteksi aplikasi melayang (floating window) / keluar fokus sentuhan
     window.addEventListener("blur", () => {
       setTimeout(() => {
-        if (document.activeElement.tagName !== "IFRAME" && ujianBerjalan) {
-          catatPelanggaran("Anda terdeteksi membuka aplikasi/jendela lain di luar halaman ujian!");
+        if (!document.hasFocus() && ujianBerjalan) {
+          catatPelanggaran("Anda terdeteksi mengetuk aplikasi melayang atau jendela lain di luar ujian!");
         }
-      }, 300);
+      }, 250);
     });
 
+    // 3. Deteksi keluar dari mode Layar Penuh (Fullscreen)
+    document.addEventListener("fullscreenchange", () => {
+      if (!document.fullscreenElement && ujianBerjalan) {
+        catatPelanggaran("Anda terdeteksi keluar dari mode Layar Penuh (Fullscreen)!");
+      }
+    });
+
+    // 4. Deteksi Split Screen / perubahan ukuran jendela mendadak
+    window.addEventListener("resize", () => {
+      if (!ujianBerjalan) return;
+      const selisihLebar = Math.abs(window.innerWidth - lebarAwal);
+      // Jika lebar layar berubah drastis (ciri khas split screen atau floating browser)
+      if (selisihLebar > 80) {
+        catatPelanggaran("Terdeteksi perubahan ukuran layar (Split Screen / Jendela Melayang)!");
+      }
+    });
+
+    // 5. Blokir shortcut keyboard
     document.addEventListener("keydown", (e) => {
       if (
         (e.ctrlKey && (e.key === "c" || e.key === "u" || e.key === "s" || e.key === "p")) ||
@@ -277,5 +154,3 @@
       }
     });
   </script>
-</body>
-</html>
