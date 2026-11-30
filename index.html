@@ -27,14 +27,34 @@
     .badge-timer { background: #facc15; color: #1e293b; padding: 4px 12px; border-radius: 20px; font-weight: bold; }
     .badge-warn { background: #dc2626; color: #ffffff; padding: 4px 12px; border-radius: 20px; font-weight: bold; }
 
-    /* Container Google Form */
+    /* Area Utama (Banner + Google Form) */
     #exam-container {
       display: none;
       margin-top: 56px;
       width: 100vw;
       height: calc(100vh - 56px);
+      overflow-y: auto;
+      background-color: #e2e8f0;
     }
-    iframe { width: 100%; height: 100%; border: none; }
+    .banner-wrapper {
+      max-width: 770px;
+      margin: 14px auto 0 auto;
+      padding: 0 10px;
+    }
+    .banner-img {
+      width: 100%;
+      height: auto;
+      border-radius: 8px;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.15);
+      display: block;
+    }
+    iframe {
+      width: 100%;
+      height: calc(100vh - 180px);
+      min-height: 650px;
+      border: none;
+      display: block;
+    }
 
     /* Layar Awal & Layar Peringatan (Overlay) */
     .overlay {
@@ -91,10 +111,11 @@
   <!-- 1. LAYAR MULAI UJIAN -->
   <div id="start-screen" class="overlay">
     <div class="card">
+      <img src="banner.jpg" alt="Kop MTs Darutta'lim" style="width:100%; border-radius:6px; margin-bottom:14px;" />
       <h2>Asesmen Online IPA</h2>
-      <p><strong>MTs Darutta'lim</strong><br>Perhatikan tata tertib berikut sebelum memulai ujian:</p>
+      <p>Perhatikan tata tertib berikut sebelum memulai ujian:</p>
       <ul class="rules">
-        <li>Waktu pengerjaan ujian adalah <strong><span id="label-durasi">60</span> menit</strong>.</li>
+        <li>Waktu pengerjaan ujian adalah <strong><span id="label-durasi">90</span> menit</strong>.</li>
         <li>Ujian berjalan dalam mode <strong>Layar Penuh (Fullscreen)</strong>.</li>
         <li><strong>Dilarang</strong> pindah tab, membuka aplikasi lain, atau melakukan <em>split screen</em>.</li>
         <li>Jika terdeteksi keluar layar sebanyak <strong><span id="label-maks">3</span> kali</strong>, akses ujian akan dikunci otomatis.</li>
@@ -113,7 +134,7 @@
     </div>
   </div>
 
-  <!-- 3. LAYAR TERKUNCI (DISKUALIFIKASI / WAKTU HABIS) -->
+  <!-- 3. LAYAR TERKUNCI -->
   <div id="lock-screen" class="overlay hidden">
     <div class="card">
       <h2 style="color: #dc2626;" id="lock-title">🔒 Sesi Ujian Terkunci</h2>
@@ -126,22 +147,25 @@
     <div class="title">Asesmen IPA - MTs Darutta'lim</div>
     <div class="status-box">
       <span class="badge-warn">Pelanggaran: <span id="pelanggaran-count">0</span>/<span id="pelanggaran-max">3</span></span>
-      <span class="badge-timer">⏱️ <span id="timer">60:00</span></span>
+      <span class="badge-timer">⏱️ <span id="timer">90:00</span></span>
     </div>
   </div>
 
-  <!-- 5. IFRAME GOOGLE FORM -->
+  <!-- 5. BANNER LEMBAGA + IFRAME GOOGLE FORM -->
   <div id="exam-container">
+    <div class="banner-wrapper">
+      <img src="banner.jpg" alt="Kop MTs Darutta'lim" class="banner-img" />
+    </div>
     <iframe id="gform-frame" src="" allowfullscreen>Memuat formulir…</iframe>
   </div>
 
   <script>
     // =========================================================================
-    // KONFIGURASI UJIAN (UBAH BAGIAN INI SESUAI KEBUTUHAN)
+    // KONFIGURASI UJIAN
     // =========================================================================
-    const LINK_GOOGLE_FORM = "https://docs.google.com/forms/d/e/1FAIpQLSdsthxAqjRHyJ4sVrR0l4UFzdI36W-4LUYFpsB4lQuScFrF0A/viewform?usp=sharing&ouid=104093732576780534636";
-    const DURASI_MENIT = 60;       // Durasi ujian dalam menit
-    const MAKS_PELANGGARAN = 3;    // Batas maksimal pindah tab sebelum terkunci
+    const LINK_GOOGLE_FORM = "https://forms.gle/pgzmnon8J6rdJPrk6";
+    const DURASI_MENIT = 90;       // Sudah disesuaikan menjadi 90 menit
+    const MAKS_PELANGGARAN = 3;
     // =========================================================================
 
     let sisaDetik = DURASI_MENIT * 90;
@@ -230,14 +254,12 @@
       document.getElementById("lock-screen").classList.remove("hidden");
     }
 
-    // Deteksi 1: Pindah tab atau minimize browser
     document.addEventListener("visibilitychange", () => {
       if (document.hidden && ujianBerjalan) {
         catatPelanggaran("Anda terdeteksi berpindah tab atau meminimalkan browser!");
       }
     });
 
-    // Deteksi 2: Membuka jendela lain / split screen
     window.addEventListener("blur", () => {
       setTimeout(() => {
         if (document.activeElement.tagName !== "IFRAME" && ujianBerjalan) {
@@ -246,7 +268,6 @@
       }, 300);
     });
 
-    // Deteksi 3: Blokir shortcut keyboard (Ctrl+C, Ctrl+U, F12)
     document.addEventListener("keydown", (e) => {
       if (
         (e.ctrlKey && (e.key === "c" || e.key === "u" || e.key === "s" || e.key === "p")) ||
